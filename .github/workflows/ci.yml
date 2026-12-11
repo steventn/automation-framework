@@ -1,0 +1,47 @@
+name: Framework CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: Framework smoke tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate Compose configuration
+        run: docker compose -f docker/compose.yaml config --quiet
+
+      - name: Run offline S3 tests
+        run: |
+          mkdir -p "$RUNNER_TEMP/framework-reports"
+          docker compose -f docker/compose.yaml run --rm --build -T \
+            --volume "$RUNNER_TEMP/framework-reports:/reports" s3 \
+            python -m pytest -q infrastructure/aws/s3 --junitxml=/reports/s3.xml
+
+      - name: Upload S3 test report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: s3-junit-report
+          path: ${{ runner.temp }}/framework-reports/s3.xml
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Check Locust scenario discovery
+        run: docker compose -f docker/compose.yaml run --rm --build -T performance locust -f locustfile.py --list

@@ -1,0 +1,15 @@
+.git
+**/.venv
+**/venv
+**/__pycache__
+**/.pytest_cache
+**/*.pyc
+**/.env
+**/.env.*
+**/.aws
+**/node_modules
+**/allure-results
+**/test-results
+**/playwright-report
+**/blob-report
+**/playwright/.cache

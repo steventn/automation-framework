@@ -1,0 +1,39 @@
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: python-tests
+    command: ["python", "-m", "pytest", "-q", "api/tests/test_users.py"]
+
+  s3:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: python-tests
+    network_mode: none
+    command: ["python", "-m", "pytest", "-q", "infrastructure/aws/s3"]
+
+  ui:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: ui-tests
+    init: true
+    shm_size: 1gb
+    environment:
+      CI: "true"
+    command: ["npx", "playwright", "test"]
+    volumes:
+      - ../ui/allure-results:/framework/ui/allure-results
+      - ../ui/test-results:/framework/ui/test-results
+
+  performance:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: python-tests
+    working_dir: /framework/infrastructure/performance
+    command: ["locust", "-f", "locustfile.py", "--web-host", "0.0.0.0"]
+    ports:
+      - "127.0.0.1:8089:8089"
